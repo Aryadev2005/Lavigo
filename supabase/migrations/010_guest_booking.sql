@@ -37,3 +37,9 @@ begin
 end $$;
 revoke all on function create_hold_v3(uuid,uuid,text,text,jsonb,text,text,int,int,numeric) from public, anon, authenticated;
 grant execute on function create_hold_v3(uuid,uuid,text,text,jsonb,text,text,int,int,numeric) to service_role;
+
+-- ───────────── abuse guard for guest bookings ─────────────
+-- A hashed (never raw) IP address on each website booking, so one connection can't block lots of
+-- seats with made-up phone numbers. The limits themselves live in lib/config.ts.
+alter table bookings add column if not exists client_ip_hash text;
+create index if not exists bookings_ip_hold_idx on bookings(client_ip_hash, status) where client_ip_hash is not null;

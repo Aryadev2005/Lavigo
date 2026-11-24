@@ -264,5 +264,26 @@ const pubCols = Object.keys((await q(`select * from departures_public limit 1`))
 ok('driver details are not in the public departures view', !pubCols.includes('cab'), pubCols.join())
 await db.exec('reset role')
 
+console.log('\nGuest booking (migration 010)')
+await db.exec(fs.readFileSync('supabase/migrations/009_phone_otp.sql', 'utf8'))
+await db.exec(fs.readFileSync('supabase/migrations/010_guest_booking.sql', 'utf8'))
+await db.exec(fs.readFileSync('supabase/migrations/010_guest_booking.sql', 'utf8')) // safe to run twice
+await db.exec('set role service_role')
+const [dep10] = await q(`insert into departures(trip_id, depart_date, price, seats_total) values ($1, current_date + 40, 10000, 6) returning id`, [trip.id])
+const kid10 = new Date(Date.now() - 6 * 365.25 * 864e5).toISOString().slice(0, 10)
+const pax10 = [{ name: 'Guest Adult', gender: 'female', dob: '1990-02-02' }, { name: 'Guest Kid', gender: 'male', dob: kid10 }]
+const g = (await q(`select * from create_hold_v3($1,null,'9822222221',null,$2::jsonb,'self',null)`, [dep10.id, JSON.stringify(pax10)]))[0]
+ok('a guest (no account) can hold seats', g && g.status === 'held' && g.user_id === null && g.travellers === 2)
+ok('guest price is worked out by the database: adult + child at 60%', Number(g.amount_total) === 16000 && Number(g.amount_advance) === 4000, `${g.amount_total}/${g.amount_advance}`)
+ok('guest still needs an adult', await throws(`select * from create_hold_v3($1,null,'9822222222',null,$2::jsonb,'self',null)`, [dep10.id, JSON.stringify([pax10[1]])], 'adult_required'))
+ok('guest cannot hold more seats than are left', await throws(`select * from create_hold_v3($1,null,'9822222223',null,$2::jsonb,'self',null)`, [dep10.id, JSON.stringify(Array(5).fill(pax10[0]))], 'not_enough_seats:4'))
+await q(`select * from create_hold_v3($1,null,'9822222221',null,$2::jsonb,'self',null)`, [dep10.id, JSON.stringify([pax10[0]])])
+ok('one phone number can only keep 2 unpaid holds', await throws(`select * from create_hold_v3($1,null,'9822222221',null,$2::jsonb,'self',null)`, [dep10.id, JSON.stringify([pax10[0]])], 'too_many_holds'))
+ok('bookings have the hashed-IP column', (await q(`select column_name from information_schema.columns where table_name='bookings' and column_name='client_ip_hash'`)).length === 1)
+await db.exec('reset role')
+await db.exec('set role anon')
+ok('anon still cannot call create_hold_v3 after 010', await throws(`select * from create_hold_v3($1,null,'9822222224',null,$2::jsonb,'self',null)`, [dep10.id, JSON.stringify(pax10)]))
+await db.exec('reset role')
+
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

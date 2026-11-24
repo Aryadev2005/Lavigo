@@ -1,14 +1,26 @@
 'use server'
 
+import { headers } from 'next/headers'
+import { createHash } from 'node:crypto'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { adminClient, writesConfigured } from '@/lib/supabase'
-import { ADVANCE, CHILD_FACTOR, CHILD_MAX_AGE, HOLD_HOURS } from '@/lib/config'
+import { ADVANCE, CHILD_FACTOR, CHILD_MAX_AGE, HOLD_HOURS, IP_MAX_HOLDS, IP_MAX_SEATS, MAX_ONLINE_TRAVELLERS } from '@/lib/config'
+import { bookingUrl } from '@/lib/booking-key'
+import { SUPABASE_SERVICE } from '@/lib/env'
 import { ageOn } from '@/lib/age'
 import { getCustomer, saveProfile } from '@/lib/customer'
 import type { Gender, Passenger, TicketBy } from '@/lib/types'
 
 export type ReserveState = { error?: string }
+
+/** The visitor's IP address (set by Vercel, not by the browser), hashed so we never store the raw address. */
+async function ipHash(): Promise<string | null> {
+  const h = await headers()
+  const ip = (h.get('x-real-ip') || h.get('x-forwarded-for')?.split(',')[0] || '').trim()
+  return ip ? createHash('sha256').update(`lavigo:${SUPABASE_SERVICE ?? ''}:${ip}`).digest('hex').slice(0, 32) : null
+}
+const noColumn = (e: { code?: string; message?: string } | null) => Boolean(e && (e.code === '42703' || e.code === 'PGRST204' || /client_ip_hash/.test(e.message || '')))
 
 function cleanPhone(raw: string) {
   let d = raw.replace(/\D/g, '')
@@ -50,7 +62,8 @@ export async function reserveSeats(_prev: ReserveState, fd: FormData): Promise<R
   const fromCity = ticketBy === 'agency' ? String(fd.get('from_city') || '').trim().slice(0, 60) : ''
 
   if (!departureId) return { error: 'Please choose a departure date.' }
-  if (!names.length || names.length > 20 || genders.length !== names.length) return { error: MESSAGES.bad_travellers }
+  if (!names.length || genders.length !== names.length) return { error: MESSAGES.bad_travellers }
+  if (names.length > MAX_ONLINE_TRAVELLERS) return { error: `Online bookings are for up to ${MAX_ONLINE_TRAVELLERS} travellers. For a bigger group, please message us on WhatsApp.` }
   if (names.some((x) => x.length < 2)) return { error: 'Please enter the full name of every traveller.' }
   if (genders.some((g) => g !== 'male' && g !== 'female')) return { error: MESSAGES.bad_gender }
   const todayIso = new Date().toISOString().slice(0, 10)
@@ -61,6 +74,19 @@ export async function reserveSeats(_prev: ReserveState, fd: FormData): Promise<R
 
   const passengers: Passenger[] = names.map((name, i) => ({ name, gender: genders[i] as Gender, dob: dobs[i] }))
   const sb = adminClient()
+
+  // Abuse guard on top of the per-phone limits in the database: one connection can't block lots of
+  // seats with made-up numbers. Skipped until migration 010 adds the column.
+  const ip = await ipHash()
+  if (ip) {
+    const { data: mine, error: ipErr } = await sb.from('bookings').select('travellers')
+      .eq('client_ip_hash', ip).eq('status', 'held').gt('hold_expires_at', new Date().toISOString())
+    if (!ipErr && mine) {
+      const seats = mine.reduce((t, r) => t + Number(r.travellers || 0), 0)
+      if (mine.length >= IP_MAX_HOLDS || seats + passengers.length > IP_MAX_SEATS)
+        return { error: 'There are already several unpaid bookings from your connection. Please confirm those on WhatsApp first, or message us to book.' }
+    } else if (ipErr && !noColumn(ipErr)) console.error('ip check failed', ipErr.message)
+  }
   let { data, error } = await sb.rpc('create_hold_v3', {
     p_departure: departureId,
     p_user: me?.id ?? null,
@@ -139,7 +165,8 @@ export async function reserveSeats(_prev: ReserveState, fd: FormData): Promise<R
   }
 
   const code = (data as { code: string }).code
+  if (ip) await sb.from('bookings').update({ client_ip_hash: ip }).eq('code', code).then(({ error: e }) => { if (e && !noColumn(e)) console.error('ip save failed', e.message) })
   if (me && !me.name) await saveProfile({ id: me.id, email: me.email, name: names[0] })
   revalidatePath('/', 'layout') // refresh seat counts everywhere
-  redirect(`/booking/${code}`)
+  redirect(bookingUrl(code))
 }

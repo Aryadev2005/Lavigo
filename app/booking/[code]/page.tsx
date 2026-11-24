@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
+import { checkBookingKey } from '@/lib/booking-key'
 import { BUSINESS } from '@/lib/config'
 import { fmtDate, fmtDateTime, inr } from '@/lib/format'
 import { adminClient, writesConfigured } from '@/lib/supabase'
@@ -18,9 +19,11 @@ type Row = {
   departure: { id: string; depart_date: string; start_city?: string; cab?: Cab; trip: { title: string; slug: string; route: string; itinerary_pdf?: string | null } }
 }
 
-export default async function BookingPage({ params }: { params: Promise<{ code: string }> }) {
+export default async function BookingPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ k?: string }> }) {
   const { code } = await params
   if (!writesConfigured || !/^LVG-[0-9A-Za-z]{5}$/.test(code)) notFound()
+  // travellers' names and ages and the driver's phone are private: no valid link key, ask for the phone number
+  if (!checkBookingKey(code, (await searchParams).k)) redirect(`/my-bookings?code=${encodeURIComponent(code.toUpperCase())}`)
   const { data } = await adminClient()
     .from('bookings')
     .select('*, departure:departures(*, trip:trips(*))') // * keeps working before and after migration 005

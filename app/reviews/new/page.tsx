@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
 import { ReviewForm } from '@/components/ReviewForm'
-import { adminClient, writesConfigured } from '@/lib/supabase'
 
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: 'Write a review', robots: { index: false, follow: false } }
@@ -8,12 +7,9 @@ export const metadata: Metadata = { title: 'Write a review', robots: { index: fa
 export default async function NewReview({ searchParams }: { searchParams: Promise<{ booking?: string }> }) {
   const sp = await searchParams
   const code = (sp.booking || '').toUpperCase()
-  let tripTitle = ''
-  if (writesConfigured && /^LVG-[0-9A-Z]{5}$/.test(code)) {
-    const { data } = await adminClient().from('bookings').select('departure:departures(trip:trips(title))').eq('code', code).maybeSingle()
-    const b = data as unknown as { departure: { trip: { title: string } } } | null
-    if (b) tripTitle = b.departure.trip.title
-  }
+  // the booking code links the review to the trip for the owner, but nothing about it is shown here
+  const booking = /^LVG-[0-9A-Z]{5}$/.test(code) ? code : ''
+  const tripTitle = ''
   return (
     <div className="pg">
       <header className="pg-hero pg-hero-sm">
@@ -25,7 +21,7 @@ export default async function NewReview({ searchParams }: { searchParams: Promis
       </header>
       <section className="m-sec">
         <div className="m-wrap" style={{ maxWidth: 720 }}>
-          <ReviewForm name="" booking={tripTitle ? code : ''} />
+          <ReviewForm name="" booking={booking} />
         </div>
       </section>
     </div>

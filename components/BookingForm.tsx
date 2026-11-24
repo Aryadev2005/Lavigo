@@ -3,7 +3,7 @@ import { useActionState, useEffect, useState } from 'react'
 import { useFormStatus } from 'react-dom'
 import { reserveSeats, type ReserveState } from '@/app/actions/booking'
 import { ageOn, isChild } from '@/lib/age'
-import { ADVANCE, CHILD_FACTOR, CHILD_MAX_AGE, HOLD_HOURS } from '@/lib/config'
+import { ADVANCE, CHILD_FACTOR, CHILD_MAX_AGE, HOLD_HOURS, MAX_ONLINE_TRAVELLERS } from '@/lib/config'
 import { fmtDate, inr } from '@/lib/format'
 import type { Gender, TicketBy } from '@/lib/types'
 import { CityInput } from './CityInput'
@@ -43,7 +43,7 @@ export function BookingForm({ departures, whatsappHref }: { departures: DepOptio
       </div>
     )
 
-  const max = Math.max(1, Math.min(dep?.seatsLeft ?? 1, 20))
+  const max = Math.max(1, Math.min(dep?.seatsLeft ?? 1, MAX_ONLINE_TRAVELLERS))
   const list = pax.slice(0, max)
   const n = list.length
   const day = dep?.date ?? today()
@@ -115,6 +115,7 @@ export function BookingForm({ departures, whatsappHref }: { departures: DepOptio
             </div>
           </div>
         ))}
+        {n === MAX_ONLINE_TRAVELLERS && (dep?.seatsLeft ?? 0) > MAX_ONLINE_TRAVELLERS && <p className="bkf-hint">Booking for more than {MAX_ONLINE_TRAVELLERS}? <a href={whatsappHref} target="_blank" rel="noopener" style={{ textDecoration: 'underline' }}>Message us on WhatsApp</a> for a group booking.</p>}
         <p className="bkf-hint">Ages are worked out on the day the trip starts. Children up to {CHILD_MAX_AGE} pay {CHILD_FACTOR * 100}% of the adult price. Please carry a government photo ID for every traveller (a birth certificate or school ID for children): the trip leader checks them at pick-up.</p>
         {noAdult && <p className="errbox" role="alert">At least one traveller must be an adult (over {CHILD_MAX_AGE}).</p>}
       </fieldset>
