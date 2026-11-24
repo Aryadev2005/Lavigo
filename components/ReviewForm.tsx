@@ -15,7 +15,7 @@ export function ReviewForm({ name, booking }: { name: string; booking: string })
       <div className="eq-done" role="status">
         <b>Thank you for your review!</b>
         <span>The owner reads every review, and yours will appear on the website once it has been checked.</span>
-        <Link href="/account" className="eq-wa" style={{ background: 'var(--lv-violet)' }}>Back to my trips</Link>
+        <Link href="/reviews" className="eq-wa" style={{ background: 'var(--lv-violet)' }}>Back to reviews</Link>
       </div>
     )
   const shown = hover || rating

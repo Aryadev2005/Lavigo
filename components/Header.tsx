@@ -7,7 +7,6 @@ import { useEffect, useRef, useState } from 'react'
 import { BUSINESS } from '@/lib/config'
 import { waLink } from '@/lib/whatsapp'
 import { Icon, WhatsAppGlyph, type IconName } from './Icons'
-import { useMe } from './useMe'
 
 const tabs: { href: string; label: string; icon: IconName; match: (p: string, q: string) => boolean }[] = [
   { href: '/', label: 'Home', icon: 'grid', match: (p) => p === '/' },
@@ -27,7 +26,6 @@ export function Header({ topbar, instagram = BUSINESS.instagram }: { topbar?: st
   const [scrolled, setScrolled] = useState(false)
   const [overScene, setOverScene] = useState(false)
   const [open, setOpen] = useState(false)
-  const me = useMe()
   const home = path === '/'
 
   // Publish the live header height so sticky sub-bars, anchor scrolling and the home hero can sit flush beneath it.
@@ -85,10 +83,7 @@ export function Header({ topbar, instagram = BUSINESS.instagram }: { topbar?: st
             })}
           </nav>
           <div className="m-acts">
-            {me.loading ? <span className="lv-acct-skel" aria-hidden="true" />
-              : me.user
-                ? <Link href="/account" className="lv-acct" title={me.user.email}><span className="lv-avatar" aria-hidden="true">{(me.user.name || me.user.email || '?').slice(0, 1).toUpperCase()}</span><span>My trips</span></Link>
-                : <Link href={`/login?next=${encodeURIComponent(path)}`} className="lv-acct"><Icon name="user" size={18} /><span>Sign in</span></Link>}
+            <Link href="/my-bookings" className="lv-acct"><Icon name="ticket" size={18} /><span>My bookings</span></Link>
             <a href={waLink()} target="_blank" rel="noopener" className="lv-cta" aria-label="Plan a trip on WhatsApp">
               <span className="lv-cta-t">Plan a trip</span>
               <span className="lv-cta-i"><WhatsAppGlyph /></span>

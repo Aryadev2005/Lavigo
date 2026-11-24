@@ -1,5 +1,4 @@
 'use client'
-import Link from 'next/link'
 import { useActionState, useEffect, useState } from 'react'
 import { useFormStatus } from 'react-dom'
 import { reserveSeats, type ReserveState } from '@/app/actions/booking'
@@ -8,7 +7,6 @@ import { ADVANCE, CHILD_FACTOR, CHILD_MAX_AGE, HOLD_HOURS } from '@/lib/config'
 import { fmtDate, inr } from '@/lib/format'
 import type { Gender, TicketBy } from '@/lib/types'
 import { CityInput } from './CityInput'
-import { Icon } from './Icons'
 import { useMe } from './useMe'
 
 export type DepOption = { id: string; date: string; price: number; seatsLeft: number; startCity: string }
@@ -27,8 +25,6 @@ export function BookingForm({ departures, whatsappHref }: { departures: DepOptio
   const [pax, setPax] = useState<Pax[]>([blank(), blank()])
   const me = useMe()
   const [phone, setPhone] = useState('')
-  const [path, setPath] = useState('/trips')
-  useEffect(() => { setPath(window.location.pathname) }, [])
   // fill in what the account already knows, once
   useEffect(() => {
     if (!me.user) return
@@ -83,27 +79,7 @@ export function BookingForm({ departures, whatsappHref }: { departures: DepOptio
         ))}
       </fieldset>
 
-      {!me.loading && !me.user && (
-        <div className="bkf-gate">
-          <span className="bkf-gate-ic" aria-hidden="true"><Icon name="user" size={22} /></span>
-          <b>Sign in to book your seats</b>
-          <p>Your Lavigo account keeps your bookings, itineraries and payments in one place. It takes a few seconds with Google or your email.</p>
-          <Link className="bkf-submit" href={`/login?next=${encodeURIComponent(path)}`}>Sign in or create an account</Link>
-          <a className="bkf-gate-wa" href={whatsappHref} target="_blank" rel="noopener">Or ask a question on WhatsApp</a>
-        </div>
-      )}
-      {me.user && !me.user.phoneVerified && (
-        <div className="bkf-gate">
-          <span className="bkf-gate-ic" aria-hidden="true"><Icon name="user" size={22} /></span>
-          <b>Verify your WhatsApp number</b>
-          <p>We send your booking confirmation and trip updates on WhatsApp. It takes a few seconds.</p>
-          <Link className="bkf-submit" href={`/verify-phone?next=${encodeURIComponent(path)}`}>Verify my number</Link>
-        </div>
-      )}
-      {me.loading && <div className="bkf-gate bkf-gate-skel" aria-hidden="true" />}
-
-      {me.user?.phoneVerified && <>
-      <p className="bkf-who">Booking as <b>{me.user.email}</b></p>
+      {me.user && <p className="bkf-who">Booking as <b>{me.user.email}</b></p>}
       <fieldset className="bkf-sec">
         <div className="bkf-row">
           <legend>Travellers</legend>
@@ -166,7 +142,10 @@ export function BookingForm({ departures, whatsappHref }: { departures: DepOptio
       <fieldset className="bkf-sec">
         <legend>Contact</legend>
         <div className="fld" style={{ marginBottom: 0 }}><label htmlFor="b-phone">WhatsApp number</label><input id="b-phone" name="phone" className="inp" inputMode="numeric" autoComplete="tel-national" placeholder="10-digit mobile number" required value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
-        <p className="bkf-hint" style={{ marginTop: 8 }}>Confirmation goes to {me.user.email} and this WhatsApp number.</p>
+        {!me.user && (
+          <div className="fld" style={{ marginTop: 12, marginBottom: 0 }}><label htmlFor="b-email">Email <span className="muted">(optional)</span></label><input id="b-email" name="email" type="email" className="inp" autoComplete="email" placeholder="you@example.com" maxLength={120} /></div>
+        )}
+        <p className="bkf-hint" style={{ marginTop: 8 }}>No account needed. Your booking code and confirmation come on this WhatsApp number{me.user ? ` and ${me.user.email}` : ''}.</p>
       </fieldset>
 
       <div className="bkf-total">
@@ -178,7 +157,6 @@ export function BookingForm({ departures, whatsappHref }: { departures: DepOptio
       {state.error && <div className="errbox" role="alert">{state.error}</div>}
       <Submit disabled={full || noAdult} />
       <p className="bkf-note">Nothing to pay now. Seats are held for {HOLD_HOURS} hours while you confirm on WhatsApp.</p>
-      </>}
     </form>
   )
 }

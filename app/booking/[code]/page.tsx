@@ -58,7 +58,7 @@ export default async function BookingPage({ params }: { params: Promise<{ code: 
           {status === 'cancelled' && <>If this is a mistake, message us on WhatsApp.</>}
         </p>
         <div className="codebox" aria-label="Booking code">{b.code}</div>
-        <p className="muted" style={{ fontSize: 13, marginTop: 6 }}>Keep this code. It is also saved in <a href="/account" style={{ textDecoration: 'underline' }}>My trips</a> when you are signed in.</p>
+        <p className="muted" style={{ fontSize: 13, marginTop: 6 }}>Keep this code. You can open this booking any time from <a href="/my-bookings" style={{ textDecoration: 'underline' }}>My bookings</a> with the code and your phone number.</p>
       </div>
 
       <div className="card pane">
