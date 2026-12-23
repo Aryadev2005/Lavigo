@@ -44,6 +44,7 @@ export type ItineraryDay = {
   meals?: string   // e.g. "B/L/D"
   stay?: string    // hotel or town for the night
   travel?: string  // e.g. "6 h drive, 200 km"
+  images?: GalleryImage[] // several photos with captions (departure plans, migration 011)
 }
 export type Faq = { q: string; a: string }
 export type TripPlace = { name: string; about: string; image?: string | null }
@@ -87,6 +88,7 @@ export type Departure = {
   status: 'open' | 'closed'
   start_city: string
   cab?: Cab
+  itinerary?: ItineraryDay[] // this date's own day-by-day plan (migration 011); empty = use the trip's
 }
 
 export type TripWithDepartures = Trip & {

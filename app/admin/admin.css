@@ -368,3 +368,20 @@
 .ad-post-t{padding:12px 14px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .ad-post-t b{font-family:var(--disp);font-weight:500;font-size:18px;color:var(--ink)}
 .ad-post-t small{color:var(--muted)}
+
+/* ───── migration 011: a day-by-day plan per departure ───── */
+.ad-plan{min-width:0}
+.ad-plan-start{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.ad-plan-start select{width:auto;max-width:100%}
+.ad-day{background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
+.ad-day.open{border-color:var(--ink3)}
+.ad-day-top{display:flex;align-items:center;gap:6px;padding:8px 10px}
+.ad-day-sum{flex:1;min-width:0;display:flex;align-items:center;gap:12px;background:none;border:0;padding:4px;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.ad-day-sum .n{flex:none;font-size:12px;font-weight:700;color:var(--ink3);background:var(--lav2);border-radius:8px;padding:5px 9px}
+.ad-day-sum .t{flex:1;min-width:0}
+.ad-day-sum b{display:block;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ad-day-sum small{display:block;color:var(--muted);font-size:12.5px}
+.ad-day-sum .e{flex:none;font-size:13px;font-weight:700;color:var(--ink3)}
+.ad-day-body{padding:12px 14px 16px;border-top:1px dashed var(--line)}
+.ad-day-body[hidden]{display:none}
+@media(max-width:640px){.ad-day-top{flex-wrap:wrap;justify-content:flex-end}.ad-day-sum{flex:1 0 100%}.ad-day-sum b{white-space:normal}}

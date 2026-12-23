@@ -285,5 +285,20 @@ await db.exec('set role anon')
 ok('anon still cannot call create_hold_v3 after 010', await throws(`select * from create_hold_v3($1,null,'9822222224',null,$2::jsonb,'self',null)`, [dep10.id, JSON.stringify(pax10)]))
 await db.exec('reset role')
 
+console.log('\nDay-by-day plan per departure (migration 011)')
+await db.exec(fs.readFileSync('supabase/migrations/011_departure_day_plan.sql', 'utf8'))
+await db.exec(fs.readFileSync('supabase/migrations/011_departure_day_plan.sql', 'utf8')) // safe to run twice
+ok('existing departures keep the usual plan (empty list)', (await q(`select count(*)::int n from departures where itinerary <> '[]'`))[0].n === 0)
+await db.exec('set role service_role')
+const plan11 = [{ title: 'Pokhara', stay: 'Hotel Middle Path', highlights: ['Phewa Lake'], images: [{ src: '/img/a.webp', caption: 'Lake' }] }, { title: '' }]
+await q(`update departures set itinerary = $2::jsonb where id = $1`, [dep10.id, JSON.stringify(plan11)])
+await db.exec('reset role')
+await db.exec('set role anon')
+const v11 = (await q(`select * from departures_public where id = $1`, [dep10.id]))[0]
+ok('the website can read a date\'s own plan', v11.itinerary.length === 2 && v11.itinerary[0].stay === 'Hotel Middle Path' && v11.itinerary[0].images[0].caption === 'Lake')
+ok('seats left still work in the new view', v11.seats_total === 6 && v11.seats_left === 3, String(v11.seats_left))
+ok('driver details are still not in the public view', !('cab' in v11))
+await db.exec('reset role')
+
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

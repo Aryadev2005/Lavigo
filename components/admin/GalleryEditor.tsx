@@ -1,5 +1,5 @@
 'use client'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Icon } from '@/components/Icons'
 import { sendPhoto } from './ImageField'
 
@@ -7,14 +7,19 @@ type Ph = { src: string; caption: string; wide?: boolean }
 
 /**
  * A photo gallery: upload several photos at once (or drop them in), caption, reorder, remove.
- * Posts the list as JSON under `name`. `wideOption` adds a "wide" toggle (home photo wall).
+ * Posts the list as JSON under `name`, or hands it to `onChange` when it sits inside a bigger editor. `wideOption` adds a "wide" toggle (home photo wall).
  */
-export function GalleryEditor({ name, initial, wideOption, coverLabel }: { name: string; initial: Ph[]; wideOption?: boolean; coverLabel?: string }) {
+export function GalleryEditor({ name, initial, wideOption, coverLabel, onChange, onBusy }: { name?: string; onChange?: (list: Ph[]) => void; onBusy?: (uploading: boolean) => void; initial: Ph[]; wideOption?: boolean; coverLabel?: string }) {
   const [list, setList] = useState<Ph[]>(initial)
   const [busy, setBusy] = useState(0)
   const [errs, setErrs] = useState<string[]>([])
   const [over, setOver] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+
+  const cb = useRef({ onChange, onBusy })
+  useEffect(() => { cb.current = { onChange, onBusy } })
+  useEffect(() => { cb.current.onChange?.(list) }, [list])
+  useEffect(() => { cb.current.onBusy?.(busy > 0) }, [busy])
 
   async function add(files: FileList | File[] | null) {
     const fs = Array.from(files ?? []).filter((f) => /^image\//.test(f.type)).slice(0, 20)
@@ -33,7 +38,7 @@ export function GalleryEditor({ name, initial, wideOption, coverLabel }: { name:
 
   return (
     <div>
-      <input type="hidden" name={name} value={JSON.stringify(list)} />
+      {name && <input type="hidden" name={name} value={JSON.stringify(list)} />}
       <div className="ad-gal">
         {list.map((p, i) => (
           <div className="ad-ph" key={p.src + i}>

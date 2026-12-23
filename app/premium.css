@@ -318,3 +318,13 @@ button.pk-btn:focus-visible{outline:2px solid var(--lav);outline-offset:2px}
 .lv-moments{position:relative;padding:48px 0 20px}
 .m-moments{position:relative;height:min(540px,66vw);min-height:400px;margin-top:-12px}
 .m-moments-hint{position:absolute;left:0;right:0;bottom:10px;margin:0;text-align:center;font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--moss);pointer-events:none}
+
+/* day by day: a plan per departure date, and several photos per day */
+.it-tl-dates{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}
+.it-tl-dates button{border:1px solid #DAD5E8;background:#fff;color:var(--pine);border-radius:999px;padding:8px 14px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+.it-tl-dates button.on{background:var(--pine);border-color:var(--pine);color:#fff}
+.it-tl-pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:14px}
+.it-tl-pics figure{margin:0}
+.it-tl-pics a{display:block;position:relative;aspect-ratio:4/3;border-radius:12px;overflow:hidden}
+.it-tl-pics figcaption{font-size:12.5px;line-height:1.4;margin-top:5px}
+.it-tl-dl{margin-top:14px}

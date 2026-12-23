@@ -6,7 +6,8 @@ import { BUSINESS } from '@/lib/config'
 import { fmtDate, fmtDateTime, inr } from '@/lib/format'
 import { adminClient, writesConfigured } from '@/lib/supabase'
 import { ageLabel } from '@/lib/age'
-import type { Cab, Passenger, TicketBy } from '@/lib/types'
+import { hasOwnPlan } from '@/lib/day-plan'
+import type { Cab, ItineraryDay, Passenger, TicketBy } from '@/lib/types'
 import { waLink } from '@/lib/whatsapp'
 
 export const dynamic = 'force-dynamic'
@@ -16,7 +17,7 @@ type Row = {
   code: string; name: string; travellers: number; status: 'held' | 'confirmed' | 'cancelled' | 'expired'
   hold_expires_at: string | null; amount_total: number; amount_advance: number; amount_paid: number
   other_names: string | null; passengers?: Passenger[]; ticket_by?: TicketBy; from_city?: string | null; itinerary_url?: string | null
-  departure: { id: string; depart_date: string; start_city?: string; cab?: Cab; trip: { title: string; slug: string; route: string; itinerary_pdf?: string | null } }
+  departure: { id: string; depart_date: string; start_city?: string; cab?: Cab; itinerary?: ItineraryDay[]; trip: { title: string; slug: string; route: string; itinerary_pdf?: string | null } }
 }
 
 export default async function BookingPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ k?: string }> }) {
@@ -38,7 +39,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
   const trip = b.departure.trip
   const date = fmtDate(b.departure.depart_date, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })
   const balance = Math.max(0, b.amount_total - b.amount_paid)
-  const itinerary = b.itinerary_url || trip.itinerary_pdf || `/trips/${trip.slug}/itinerary?dl=1&dep=${b.departure.id}`
+  const itinerary = b.itinerary_url || (!hasOwnPlan(b.departure) && trip.itinerary_pdf) || `/trips/${trip.slug}/itinerary?dl=1&dep=${b.departure.id}`
   const c = b.departure.cab
   const cab = c && (c.vehicle || c.number || c.driver || c.image) ? c : null
   const wa = waLink(`Hi Lavigo, my booking code is ${b.code} for the ${trip.title} on ${fmtDate(b.departure.depart_date, { day: 'numeric', month: 'short', year: 'numeric' })} (${b.travellers} traveller${b.travellers > 1 ? 's' : ''}). Please confirm it and share the payment details for the ${inr(b.amount_advance)} advance.`)

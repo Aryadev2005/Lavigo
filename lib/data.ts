@@ -103,6 +103,13 @@ function sortTrips(trips: TripWithDepartures[]) {
   })
 }
 
+/** One date by id, even when it is closed or has already left (a booked traveller still needs its itinerary). */
+export async function getTripDeparture(tripId: string, id: string): Promise<Departure | null> {
+  if (!dbConfigured || !/^[0-9a-f-]{36}$/i.test(id)) return null
+  const { data } = await publicClient().from('departures_public').select('*').eq('id', id).eq('trip_id', tripId).maybeSingle()
+  return data ? ({ ...data, start_city: data.start_city || 'Ranchi' } as Departure) : null
+}
+
 export async function getTripBySlug(slug: string) {
   return (await getTrips()).find((t) => t.slug === slug) ?? null
 }

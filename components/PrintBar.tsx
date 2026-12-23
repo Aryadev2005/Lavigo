@@ -9,7 +9,9 @@ export function PrintBar({ backHref, fileName }: { backHref: string; fileName: s
     document.title = fileName // browsers use the title as the PDF file name
     let t: ReturnType<typeof setTimeout> | undefined
     if (new URLSearchParams(window.location.search).get('dl') === '1') {
-      t = setTimeout(() => { document.fonts?.ready.then(() => window.print()).catch(() => window.print()) }, 400)
+      // wait for fonts and the day photos, but never longer than 8 seconds
+      const ready = Promise.allSettled([document.fonts?.ready, ...[...document.images].map((i) => i.decode())])
+      t = setTimeout(() => { Promise.race([ready, new Promise((r) => setTimeout(r, 8000))]).then(() => window.print()) }, 400)
     }
     return () => { document.title = prev; if (t) clearTimeout(t) }
   }, [fileName])

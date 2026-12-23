@@ -2,10 +2,10 @@ import Image from 'next/image'
 import { BUSINESS, SITE_URL } from '@/lib/config'
 import { getSite } from '@/lib/site'
 import { TIER_LABEL, stars } from '@/lib/stays'
-import type { Car, Hotel } from '@/lib/types'
+import type { Car, GalleryImage, Hotel } from '@/lib/types'
 import { PrintBar } from './PrintBar'
 
-export type ItinDay = { n: number; date?: string; title: string; text: string; highlights?: string[]; meals?: string; stay?: string; travel?: string }
+export type ItinDay = { n: number; date?: string; title: string; text: string; highlights?: string[]; meals?: string; stay?: string; travel?: string; images?: GalleryImage[] }
 
 type Props = {
   kind: string
@@ -72,6 +72,16 @@ export async function ItineraryDoc(p: Props) {
                     <p className="it-muted">{[d.meals && `Meals: ${d.meals}`, d.stay && `Stay: ${d.stay}`, d.travel && `Travel: ${d.travel}`].filter(Boolean).join(' · ')}</p>
                   )}
                   {d.highlights && d.highlights.length > 0 && <ul>{d.highlights.map((h) => <li key={h}>{h}</li>)}</ul>}
+                  {d.images && d.images.length > 0 && (
+                    <div className="it-pics">
+                      {d.images.slice(0, 6).map((g, i) => (
+                        <figure key={g.src + i}>
+                          <span><Image src={g.src} alt={g.caption || d.title} fill sizes="200px" loading="eager" style={{ objectFit: 'cover' }} /></span>
+                          {g.caption && <figcaption>{g.caption}</figcaption>}
+                        </figure>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </li>
             ))}

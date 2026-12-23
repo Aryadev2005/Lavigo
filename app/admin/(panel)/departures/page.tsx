@@ -3,7 +3,8 @@ import { DepartureForm } from '@/components/admin/DepartureForm'
 import { ClickRow } from '@/components/admin/ClickRow'
 import { Icon } from '@/components/Icons'
 import { Flash, GenderBar, Head, SeatMeter, dDay, money } from '@/components/admin/ui'
-import { listDepartures, listTripsAdmin } from '@/lib/admin-data'
+import { departurePlansReady, listDepartures, listTripsAdmin, tripPlan } from '@/lib/admin-data'
+import { hasOwnPlan } from '@/lib/day-plan'
 import { daysTo, todayISO } from '@/lib/format'
 
 export const metadata = { title: 'Departures' }
@@ -11,7 +12,8 @@ export const metadata = { title: 'Departures' }
 export default async function Departures({ searchParams }: { searchParams: Promise<{ when?: string; new?: string; ok?: string; err?: string }> }) {
   const sp = await searchParams
   const when = sp.when === 'past' ? 'past' : sp.when === 'all' ? 'all' : 'upcoming'
-  const [deps, trips] = await Promise.all([listDepartures(when), listTripsAdmin()])
+  const [deps, trips, plansReady] = await Promise.all([listDepartures(when), listTripsAdmin(), departurePlansReady()])
+  const formKey = trips.flatMap((t) => t.departures.map((d) => d.id)).join() // a fresh, empty form after each departure is added
   const totals = deps.reduce((a, d) => ({ seats: a.seats + d.seats_total, conf: a.conf + d.stats.confirmedSeats, held: a.held + d.stats.heldSeats, m: a.m + d.stats.genders.male, f: a.f + d.stats.genders.female, u: a.u + d.stats.genders.unknown, rec: a.rec + d.stats.received, due: a.due + d.stats.due }), { seats: 0, conf: 0, held: 0, m: 0, f: 0, u: 0, rec: 0, due: 0 })
 
   return (
@@ -21,7 +23,7 @@ export default async function Departures({ searchParams }: { searchParams: Promi
 
       <details className="card pane ad-details" open={sp.new === '1'} style={{ marginBottom: 18 }}>
         <summary><Icon name="plus" size={16} />Add a departure</summary>
-        <DepartureForm trips={trips.map((t) => ({ id: t.id, title: t.title }))} back="/admin/departures" minDate={todayISO()} />
+        <DepartureForm key={formKey} plansReady={plansReady} trips={trips.map((t) => ({ id: t.id, title: t.title, plan: tripPlan(t) }))} back="/admin/departures" minDate={todayISO()} />
       </details>
 
       <div className="ad-filters">
@@ -41,7 +43,7 @@ export default async function Departures({ searchParams }: { searchParams: Promi
                 return (
                   <ClickRow key={d.id} href={`/admin/departures/${d.id}`}>
                     <td><Link href={`/admin/departures/${d.id}`}><b>{dDay(d.depart_date)}</b></Link><small>{days > 0 ? `in ${days} days` : days === 0 ? 'today' : `${-days} days ago`}</small></td>
-                    <td>{d.trip.title}<small>From {d.start_city} · {money(d.price)} pp{!d.trip.published ? ' · trip hidden' : ''}</small></td>
+                    <td>{d.trip.title}<small>From {d.start_city} · {money(d.price)} pp{!d.trip.published ? ' · trip hidden' : ''}{hasOwnPlan(d) ? ' · own day plan' : ''}</small></td>
                     <td><SeatMeter total={d.seats_total} confirmed={d.stats.confirmedSeats} held={d.stats.heldSeats} /></td>
                     <td><GenderBar g={d.stats.genders} /></td>
                     <td className="num">{money(d.stats.received)}</td>

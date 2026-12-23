@@ -11,7 +11,7 @@ import { RowsEditor } from '@/components/admin/RowsEditor'
 import { WordCountField } from '@/components/admin/WordCountField'
 import { Icon } from '@/components/Icons'
 import { Flash, GenderBar, Head, SeatMeter, dDay, money } from '@/components/admin/ui'
-import { getTripAdmin, listDestinationsAdmin } from '@/lib/admin-data'
+import { departurePlansReady, getTripAdmin, listDestinationsAdmin, tripPlan } from '@/lib/admin-data'
 import { todayISO } from '@/lib/format'
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 export default async function TripEditor({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string; ok?: string }> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams])
   const isNew = id === 'new'
-  const [trip, dests] = await Promise.all([isNew ? null : getTripAdmin(id), listDestinationsAdmin()])
+  const [trip, dests, plansReady] = await Promise.all([isNew ? null : getTripAdmin(id), listDestinationsAdmin(), departurePlansReady()])
   if (!isNew && !trip) notFound()
   const t = trip
   const today = todayISO()
@@ -130,7 +130,7 @@ export default async function TripEditor({ params, searchParams }: { params: Pro
 
         <section className="card pane" id="days">
           <h2 className="ad-h2">Day by day</h2>
-          <p className="ad-sub">One entry per day, in order. Write a full description (2–4 paragraphs); add a photo to show it beside that day on the website and in the PDF.</p>
+          <p className="ad-sub">One entry per day, in order. Write a full description (2–4 paragraphs); add a photo to show it beside that day on the website and in the PDF. This is the usual plan; any departure can have its own.</p>
           <RowsEditor name="itinerary_json" addLabel="Add a day" itemLabel="Day"
             initial={(t?.itinerary ?? []).map((d) => ({ title: d.title, description: d.description ?? d.text ?? '', meals: d.meals ?? '', stay: d.stay ?? '', travel: d.travel ?? '', highlights: (d.highlights ?? []).join('\n'), image: d.image ?? '' }))}
             fields={[
@@ -209,7 +209,7 @@ export default async function TripEditor({ params, searchParams }: { params: Pro
           </div>
           <div className="card pane">
             <h2 className="ad-h2" style={{ fontSize: 17 }}>Add a departure</h2>
-            <DepartureForm tripId={t!.id} back={`${here}#departures`} minDate={today} />
+            <DepartureForm key={t!.departures.map((d) => d.id).join()} plansReady={plansReady} plan={tripPlan(t!)} tripId={t!.id} back={`${here}#departures`} minDate={today} />
           </div>
           {past.length > 0 && <p className="hint" style={{ marginTop: 10 }}>{past.length} past departure{past.length > 1 ? 's' : ''}: see <Link href="/admin/departures?when=past" style={{ color: 'var(--ink3)' }}>Departures → Past</Link>.</p>}
 

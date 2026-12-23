@@ -7,7 +7,7 @@ import { slugify } from '@/lib/format'
 import { SUPABASE_URL } from '@/lib/env'
 import { HOLD_HOURS } from '@/lib/config'
 import { adminClient } from '@/lib/supabase'
-import type { Gender, PayMethod } from '@/lib/types'
+import type { GalleryImage, Gender, ItineraryDay, PayMethod } from '@/lib/types'
 
 type R = { error?: string }
 const refresh = () => revalidatePath('/', 'layout') // every public page picks up the change within seconds
@@ -48,6 +48,25 @@ const cleanGallery = (v: FormDataEntryValue | null) =>
     .filter((g): g is { src: string; caption: string; wide?: true } => !!g.src)
     .slice(0, 40)
 
+/** A departure's own day-by-day plan. Blank days in the middle are kept so later days stay on the right date. */
+function cleanPlan(v: FormDataEntryValue | null): ItineraryDay[] {
+  const s = (x: unknown, max: number) => (typeof x === 'string' ? x.trim().slice(0, max) : '')
+  const raw = json<Record<string, unknown>[]>(v, [])
+  const days = (Array.isArray(raw) ? raw : []).slice(0, 31).map((d): ItineraryDay => {
+    const images = (Array.isArray(d?.images) ? (d.images as { src?: unknown; caption?: unknown }[]) : [])
+      .map((g) => ({ src: cleanImage(g?.src), caption: s(g?.caption, 140) }))
+      .filter((g): g is GalleryImage => !!g.src).slice(0, 12)
+    const highlights = s(d?.highlights, 2000).split('\n').map((x) => x.trim().slice(0, 140)).filter(Boolean).slice(0, 15)
+    const description = s(d?.description, 4000), stay = s(d?.stay, 120), meals = s(d?.meals, 60), travel = s(d?.travel, 120)
+    return {
+      title: s(d?.title, 140),
+      ...(description ? { description } : {}), ...(stay ? { stay } : {}), ...(meals ? { meals } : {}), ...(travel ? { travel } : {}),
+      ...(highlights.length ? { highlights } : {}), ...(images.length ? { images } : {}),
+    }
+  })
+  return days.some((d) => d.title || Object.keys(d).length > 1) ? days : []
+}
+
 /** Where to send the owner afterwards: the page the form came from (always inside /admin). */
 function backTo(fd: FormData, fallback: string) {
   const b = String(fd.get('back') || '')
@@ -60,6 +79,7 @@ function back(path: string, kind: 'err' | 'ok', msg: string): never {
 }
 const missingFn = (e: { code?: string; message: string }) => e.code === 'PGRST202' || /could not find the function/i.test(e.message)
 const NEEDS_006 = 'This needs the latest database update. Run supabase/migrations/006_admin_console.sql in Supabase, then try again.'
+const NEEDS_011 = 'The day-by-day plan needs the latest database update. Run supabase/migrations/011_departure_day_plan.sql in Supabase, then try again. Nothing was saved.'
 const NEEDS_008 = 'This needs the latest database update. Run supabase/migrations/008_accounts_reviews_blog.sql in Supabase, then try again.'
 
 const ERR: Record<string, string> = {
@@ -375,6 +395,14 @@ export async function saveDeparture(fd: FormData) {
     const { error: ce } = await sb.from('departures').update({ cab }).eq('id', id)
     if (ce && /cab/.test(ce.message) && /column/i.test(ce.message)) back(path, 'err', 'The cab details need the latest database update (008_accounts_reviews_blog.sql). Nothing was saved.')
   }
+  // this date's own day-by-day plan (migration 011); an empty list means "use the trip's usual plan"
+  const plan = fd.has('plan_json') ? cleanPlan(fd.get('plan_json')) : null
+  const noPlanCol = (m: string) => /itinerary/.test(m) && /column/i.test(m)
+  if (id && plan) {
+    const { error: pe } = await sb.from('departures').update({ itinerary: plan }).eq('id', id)
+    if (pe) back(path, 'err', noPlanCol(pe.message) ? NEEDS_011 : 'Could not save the day-by-day plan: ' + pe.message)
+  }
+  const withPlan = plan?.length ? { itinerary: plan } : {}
   const noCityCol = (m: string) => /start_city/.test(m) && /column/i.test(m)
   if (id) {
     const { data: taken } = await sb.rpc('seats_taken', { p_departure: id })
@@ -384,11 +412,12 @@ export async function saveDeparture(fd: FormData) {
     if (error) back(path, 'err', 'Could not save: ' + error.message)
   } else {
     if (!tripId) back(path, 'err', 'Choose the trip for this departure.')
-    let { error } = await sb.from('departures').insert({ trip_id: tripId, depart_date: date, price, seats_total: seats, status, start_city: startCity })
+    let { error } = await sb.from('departures').insert({ trip_id: tripId, depart_date: date, price, seats_total: seats, status, start_city: startCity, ...withPlan })
+    if (error && noPlanCol(error.message)) back(path, 'err', NEEDS_011)
     if (error && noCityCol(error.message)) ({ error } = await sb.from('departures').insert({ trip_id: tripId, depart_date: date, price, seats_total: seats, status }))
     if (error) back(path, 'err', 'Could not add: ' + error.message)
   }
-  refresh(); back(path, 'ok', id ? 'Departure updated. Existing bookings keep the price they agreed.' : 'Departure added. It is now bookable on the website.')
+  refresh(); back(path, 'ok', id ? 'Departure updated. Existing bookings keep the price they agreed.' : `Departure added${plan?.length ? ` with its ${plan.length}-day plan` : ''}. ${status === 'open' ? 'It is now bookable on the website.' : 'It is closed, so customers cannot book it yet.'}`)
 }
 
 export async function deleteDeparture(fd: FormData) {

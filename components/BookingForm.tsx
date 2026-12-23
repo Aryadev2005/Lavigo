@@ -7,6 +7,7 @@ import { ADVANCE, CHILD_FACTOR, CHILD_MAX_AGE, HOLD_HOURS, MAX_ONLINE_TRAVELLERS
 import { fmtDate, inr } from '@/lib/format'
 import type { Gender, TicketBy } from '@/lib/types'
 import { CityInput } from './CityInput'
+import { DEP_EVENT } from './depEvent'
 import { useMe } from './useMe'
 
 export type DepOption = { id: string; date: string; price: number; seatsLeft: number; startCity: string }
@@ -69,7 +70,7 @@ export function BookingForm({ departures, whatsappHref }: { departures: DepOptio
         <legend>Choose a date</legend>
         {departures.map((d) => (
           <label key={d.id} className={'bkf-dep' + (d.id === depId ? ' on' : '') + (d.seatsLeft === 0 ? ' full' : '')}>
-            <input type="radio" name="dep_choice" checked={d.id === depId} disabled={d.seatsLeft === 0} onChange={() => setDepId(d.id)} />
+            <input type="radio" name="dep_choice" checked={d.id === depId} disabled={d.seatsLeft === 0} onChange={() => { setDepId(d.id); window.dispatchEvent(new CustomEvent(DEP_EVENT, { detail: d.id })) }} />
             <span className="x">
               <b>{fmtDate(d.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</b>
               <small>Starts from {d.startCity} · {d.seatsLeft === 0 ? 'Sold out' : `${d.seatsLeft} seat${d.seatsLeft > 1 ? 's' : ''} left`}</small>

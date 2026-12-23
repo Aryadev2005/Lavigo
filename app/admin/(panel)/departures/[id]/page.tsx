@@ -7,7 +7,7 @@ import { DepartureForm } from '@/components/admin/DepartureForm'
 import { PrintButton } from '@/components/admin/PrintButton'
 import { Icon } from '@/components/Icons'
 import { Flash, Head, PayPill, StatusPill, dDay, money, rel } from '@/components/admin/ui'
-import { getDeparture, isLiveHold, takesSeats, travellersOf } from '@/lib/admin-data'
+import { departurePlansReady, getDeparture, getTripAdmin, isLiveHold, takesSeats, travellersOf, tripPlan } from '@/lib/admin-data'
 import { ageOn, isChild } from '@/lib/age'
 import { daysTo } from '@/lib/format'
 
@@ -18,6 +18,7 @@ export default async function DeparturePage({ params, searchParams }: { params: 
   const found = await getDeparture(id)
   if (!found) notFound()
   const { departure: d, bookings, stats: s } = found
+  const [trip, plansReady] = await Promise.all([getTripAdmin(d.trip_id), departurePlansReady()])
   const here = `/admin/departures/${d.id}`
   const travelling = bookings.filter(takesSeats).sort((a, b) => Number(isLiveHold(a)) - Number(isLiveHold(b)) || a.created_at.localeCompare(b.created_at))
   const notTravelling = bookings.filter((b) => !takesSeats(b))
@@ -40,6 +41,7 @@ export default async function DeparturePage({ params, searchParams }: { params: 
         <Link href={`/admin/bookings/new?departure=${d.id}`} className="btn b-main"><Icon name="plus" size={16} />Add booking</Link>
         <a href={`/admin/export/manifest?departure=${d.id}`} className="btn b-ghost"><Icon name="download" size={16} />CSV</a>
         <PrintButton />
+        <a href="#plan" className="btn b-ghost"><Icon name="route" size={16} />Day plan</a>
         <a href={`/trips/${d.trip.slug}/itinerary?dep=${d.id}`} target="_blank" rel="noopener" className="btn b-ghost">Itinerary</a>
       </Head>
       <Flash ok={sp.ok} err={sp.err} />
@@ -121,7 +123,7 @@ export default async function DeparturePage({ params, searchParams }: { params: 
       <div className="card pane ad-noprint" style={{ marginTop: 22 }}>
         <h2 className="ad-h2" style={{ fontSize: 17 }}>Edit this departure</h2>
         <p className="ad-sub">Changing the price only affects new bookings. Seats cannot go below the {s.confirmedSeats + s.heldSeats} already taken.</p>
-        <DepartureForm dep={d} back={here} withCab />
+        <DepartureForm dep={d} back={here} withCab plansReady={plansReady} plan={trip ? tripPlan(trip, d.id) : undefined} />
         {bookings.length === 0 && (
           <form action={deleteDeparture} style={{ marginTop: 14 }}>
             <input type="hidden" name="id" value={d.id} /><input type="hidden" name="trip_id" value={d.trip_id} /><input type="hidden" name="back" value={here} />

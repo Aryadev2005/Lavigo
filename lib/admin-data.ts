@@ -1,7 +1,8 @@
 import 'server-only'
 import { adminClient } from './supabase'
 import { withStays } from './stays'
-import { todayISO } from './format'
+import { hasOwnPlan } from './day-plan'
+import { fmtDate, todayISO } from './format'
 import type { Booking, Departure, Destination, Gender, Passenger, Payment, Trip } from './types'
 
 /* ───────────── shared shapes ───────────── */
@@ -121,6 +122,21 @@ export async function getDeparture(id: string) {
   if (e2) throw new Error(e2.message)
   const bookings = (bk ?? []) as Booking[]
   return { departure: { ...dep, start_city: dep.start_city || 'Ranchi' }, bookings, stats: statsFor(dep, bookings) }
+}
+
+/** What the day-by-day editor offers for a trip: its usual plan, and plans already written for its other dates (newest first). */
+export function tripPlan(t: Pick<AdminTrip, 'nights' | 'itinerary' | 'departures'>, exceptId?: string) {
+  return {
+    nights: t.nights,
+    usual: t.itinerary ?? [],
+    others: t.departures.filter((d) => d.id !== exceptId && hasOwnPlan(d)).reverse().slice(0, 12)
+      .map((d) => ({ label: `${fmtDate(d.depart_date, { day: 'numeric', month: 'short', year: 'numeric' })} (${d.itinerary!.length} days)`, days: d.itinerary! })),
+  }
+}
+
+/** False until migration 011 has been run: day-by-day plans per departure have nowhere to be saved yet. */
+export async function departurePlansReady() {
+  return !(await adminClient().from('departures').select('itinerary').limit(1)).error
 }
 
 /** Open departures that still have seats, for "New booking" and "Move to another date". */

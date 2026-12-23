@@ -16,8 +16,9 @@ import { ADVANCE, BUSINESS, CHILD_FACTOR, GST, HOLD_HOURS, SITE_URL } from '@/li
 import { getReviews, reviewStats } from '@/lib/content'
 import { getDestinations, getTripBySlug, getTrips } from '@/lib/data'
 import { absUrl, pageMeta, snippet } from '@/lib/seo'
-import { addDays, fmtDate, inr } from '@/lib/format'
-import type { GalleryImage } from '@/lib/types'
+import { hasOwnPlan, planFor, showDays } from '@/lib/day-plan'
+import { fmtDate, inr } from '@/lib/format'
+import type { Departure, GalleryImage } from '@/lib/types'
 import { TIER_LABEL, stars } from '@/lib/stays'
 import { waLink } from '@/lib/whatsapp'
 
@@ -56,7 +57,9 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
   const hotels = trip.hotels?.length ? trip.hotels : dest?.hotels ?? []
   const cars = trip.cars?.length ? trip.cars : dest?.cars ?? []
   // the owner's uploaded PDF if there is one, else the itinerary the website prints
-  const itineraryHref = trip.itinerary_pdf || `/trips/${trip.slug}/itinerary?dl=1${dep ? `&dep=${dep.id}` : ''}`
+  // (a date with its own day-by-day plan always prints that plan, never the general PDF)
+  const pdfFor = (d?: Departure) => (!hasOwnPlan(d) && trip.itinerary_pdf) || `/trips/${trip.slug}/itinerary?dl=1${d ? `&dep=${d.id}` : ''}`
+  const itineraryHref = pdfFor(dep)
 
   // The trip's own gallery wins; otherwise the destination's photos fill the grid.
   const own = (trip.gallery ?? []).filter((g) => g?.src)
@@ -65,11 +68,6 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
     ...(trip.image ? [{ src: trip.image, caption: trip.title }] : []),
     ...pool.filter((g) => g.src !== trip.image),
   ]
-  const dayPhoto = (i: number): GalleryImage | null => {
-    const d = trip.itinerary[i]
-    if (d?.image) return { src: d.image, caption: d.title }
-    return pool[i] ?? null
-  }
 
   // Story content (migration 007). Absent on a database that hasn't run it yet, or just empty.
   const story = (trip.story ?? '').trim()
@@ -79,17 +77,14 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
   const goodToKnow = (trip.good_to_know ?? []).filter((g) => g?.title && g?.text)
   const thingsToCarry = (trip.things_to_carry ?? []).filter(Boolean)
   const placeName = trip.destination?.name ?? dest?.name ?? trip.title
-  const timelineDays = trip.itinerary.map((d, i) => ({
-    n: i + 1,
-    date: dep ? fmtDate(addDays(dep.depart_date, i), { weekday: 'short', day: 'numeric', month: 'short' }) : undefined,
-    title: d.title,
-    text: d.description || d.text || '',
-    highlights: d.highlights,
-    meals: d.meals,
-    stay: d.stay,
-    travel: d.travel,
-    image: dayPhoto(i)?.src ?? null,
-  }))
+  // The usual plan borrows gallery photos for days without one; a date's own plan only shows its own photos.
+  const daysFor = (d?: Departure) => showDays(planFor(trip, d), d?.depart_date).map((x, i) =>
+    (x.images.length || hasOwnPlan(d) || !pool[i] ? x : { ...x, images: [{ src: pool[i].src, caption: '' }] }))
+  // one plan for every date unless the owner wrote a separate one for some date
+  const plans = trip.departures.some(hasOwnPlan)
+    ? trip.departures.map((d) => ({ id: d.id, label: fmtDate(d.depart_date, { day: 'numeric', month: 'short', year: 'numeric' }), href: pdfFor(d), days: daysFor(d) }))
+    : [{ id: dep?.id ?? 'usual', label: '', days: daysFor(dep) }]
+  const mainPlan = trip.itinerary.length ? trip.itinerary : planFor(trip, dep)
 
   const jsonLd = [
     {
@@ -102,7 +97,7 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
       image: photos.length ? photos.slice(0, 6).map((g) => absUrl(g.src)) : undefined,
       touristType: 'Group travellers',
       provider: { '@id': `${SITE_URL}/#agency` },
-      itinerary: { '@type': 'ItemList', itemListElement: trip.itinerary.map((d, i) => ({ '@type': 'ListItem', position: i + 1, name: d.title, description: d.description || d.text })) },
+      itinerary: { '@type': 'ItemList', itemListElement: mainPlan.map((d, i) => ({ '@type': 'ListItem', position: i + 1, name: d.title, description: d.description || d.text })) },
       offers: trip.departures.map((d) => ({
         '@type': 'Offer',
         url,
@@ -192,7 +187,7 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
           )}
 
           <div className="m-card m-pad" id="itinerary">
-            <ItineraryTimeline days={timelineDays} />
+            <ItineraryTimeline plans={plans} />
           </div>
 
           {places.length > 0 && (
