@@ -300,5 +300,19 @@ ok('seats left still work in the new view', v11.seats_total === 6 && v11.seats_l
 ok('driver details are still not in the public view', !('cab' in v11))
 await db.exec('reset role')
 
+console.log('\nCab details stay private (migration 012)')
+await db.exec(fs.readFileSync('supabase/migrations/012_hide_cab_details.sql', 'utf8'))
+await db.exec(fs.readFileSync('supabase/migrations/012_hide_cab_details.sql', 'utf8')) // safe to run twice
+await q(`update departures set cab = '{"driver":"Raju","driver_phone":"9800000000"}' where id = $1`, [dep10.id])
+await db.exec('set role anon')
+ok('anon cannot read the cab column', await throws(`select cab from departures limit 1`, [], 'permission denied'))
+ok('anon cannot read departures with select *', await throws(`select * from departures limit 1`, [], 'permission denied'))
+ok('anon can still read the public columns', (await q(`select id, depart_date, price, start_city, itinerary from departures where id = $1`, [dep10.id])).length === 1)
+ok('the public view still works', (await q(`select seats_left from departures_public where id = $1`, [dep10.id]))[0].seats_left === 3)
+await db.exec('reset role')
+await db.exec('set role service_role')
+ok('the server can still read the cab', (await q(`select cab from departures where id = $1`, [dep10.id]))[0].cab.driver === 'Raju')
+await db.exec('reset role')
+
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

@@ -21,8 +21,8 @@ export default async function Plan({ searchParams }: { searchParams: Promise<{ d
       <div className="m-wrap pl-page">
         <nav className="m-crumbs" aria-label="Breadcrumb"><Link href="/">Home</Link> › Custom trip</nav>
         <h1 className="pl-title">Plan your trip</h1>
-        <p className="m-muted pl-lead">Start from any city in India. Your plan and estimate update as you choose. Nothing is charged here: you get the final quote on WhatsApp.</p>
-        <p className="pl-skip">Rather just tell us what you want? <a href="#enquire">Send an enquiry to the owner</a> and get a plan back on WhatsApp.</p>
+        <p className="m-muted pl-lead">Start from any city in India and choose from the places we run trips to. Your plan and estimate update as you choose. Nothing is charged here: you get the final quote on WhatsApp.</p>
+        <p className="pl-skip">Somewhere we don&apos;t list, or rather just tell us what you want? <a href="#enquire">Send an enquiry to the owner</a> and get a plan back on WhatsApp.</p>
         <Planner
           destinations={dests}
           minDate={todayISO()}

@@ -53,27 +53,36 @@ export function Planner({ destinations, minDate, initial }: Props) {
   const moveUp = (k: string) => { const i = b.order.indexOf(k); if (i > 0) { const o = [...b.order]; o.splice(i, 1); o.splice(i - 1, 0, k); set({ order: o }) } }
   const toggleAct = (id: string) => set({ acts: b.acts.includes(id) ? b.acts.filter((a) => a !== id) : [...b.acts, id] })
   const names = q.stops
-  const addOther = () => {
+  // A place Lavigo doesn't run trips to can't be planned here; it becomes an enquiry to the owner.
+  const [asked, setAsked] = useState('')
+  const checkOther = () => {
     const name = other.trim().replace(/\s+/g, ' ').slice(0, 60)
-    if (name.length < 2 || b.others.some((o) => o.name.toLowerCase() === name.toLowerCase())) { setOther(''); return }
-    const match = destinations.find((d) => d.name.toLowerCase() === name.toLowerCase())
-    if (match) { if (!b.dests[match.slug]) toggleDest(match.slug); setOther(''); return }
-    set({ others: [...b.others, { name, nights: 2 }].slice(0, 10) }); setOther('')
+    if (name.length < 2) return
+    const match = destinations.find((d) => [d.name, d.slug, d.area].some((x) => x && x.toLowerCase() === name.toLowerCase()))
+    if (match) { if (!b.dests[match.slug]) toggleDest(match.slug); setOther(''); setAsked(''); return }
+    setAsked(name)
   }
-  const otherNights = (i: number, d: number) => set({ others: b.others.map((o, j) => (j === i ? { ...o, nights: Math.max(1, Math.min(10, o.nights + d)) } : o)) })
-  const removeOther = (i: number) => set({ others: b.others.filter((_, j) => j !== i) })
+  const enquire = () => {
+    const put = (id: string, v: string, always = false) => { const el = document.getElementById(id) as HTMLInputElement | null; if (el && v && (always || !el.value)) el.value = v }
+    put('eq-dest', asked, true)
+    put('eq-from', b.from.trim())
+    put('eq-dates', fmtDate(b.start, { day: 'numeric', month: 'short', year: 'numeric' }))
+    put('eq-trav', `${b.adults} adult${b.adults > 1 ? 's' : ''}${b.kids ? `, ${b.kids} child${b.kids > 1 ? 'ren' : ''}` : ''}`)
+    document.getElementById('enquire')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    setTimeout(() => (document.getElementById('eq-name-custom') as HTMLInputElement | null)?.focus({ preventScroll: true }), 600)
+  }
   const priceLabel = !ok ? '₹0' : q.priced ? inr(q.total) : 'On request'
 
   const waText = ok
     ? `Hi Lavigo, I'd like a quote for this trip:\n` +
-      [...q.order.map((k) => `• ${bySlug.get(k)!.name}: ${b.dests[k]} nights`), ...q.others.map((o) => `• ${o.name}: ${o.nights} nights (please quote)`)].join('\n') +
+      [...q.order.map((k) => `• ${bySlug.get(k)!.name}: ${b.dests[k]} nights`)].join('\n') +
       `\nStarting from: ${b.from.trim() || 'not decided'}` +
       `\nStart date: ${fmtDate(b.start, { day: 'numeric', month: 'short', year: 'numeric' })}\nTravellers: ${b.adults} adult${b.adults > 1 ? 's' : ''}${b.kids ? `, ${b.kids} child${b.kids > 1 ? 'ren' : ''}` : ''}` +
       `\nStay: ${TIERS[b.tier].name}` +
       `\nTickets: ${b.tickets === 'agency' ? `Lavigo to book (${TRAVEL[b.travel].name})` : 'I will book my own'}` +
       `\nGetting around: ${GROUND[b.ground].name}` +
       (q.chosen.length ? `\nExperiences: ${q.chosen.map((a) => a.n).join(', ')}` : '') +
-      (q.priced ? `\nWebsite estimate: ${inr(q.total)} (${inr(q.perPerson)} per person)${q.others.length ? ` for ${q.order.map((k) => bySlug.get(k)!.name).join(' + ')}, plus the places above to quote` : ''}` : '')
+      (q.priced ? `\nWebsite estimate: ${inr(q.total)} (${inr(q.perPerson)} per person)` : '')
     : 'Hi Lavigo, I want to plan a custom trip.'
   const pdfHref = ok ? `/plan/itinerary?dl=1&p=${encodePlan(b)}` : '#'
 
@@ -98,26 +107,18 @@ export function Planner({ destinations, minDate, initial }: Props) {
                 </div>))}
             </div>)}
           <div className="pl-other">
-            <label htmlFor="p-other" className="lbl">Somewhere else? Type any place in India or abroad</label>
+            <label htmlFor="p-other" className="lbl">Want to go somewhere else?</label>
             <div className="pl-other-row">
-              <input id="p-other" className="inp" value={other} maxLength={60} placeholder="e.g. Kashmir, Andaman, Bali, Dubai"
-                onChange={(e) => setOther(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addOther() } }} />
-              <button type="button" className="btn b-main" onClick={addOther} disabled={other.trim().length < 2}><Icon name="plus" size={18} />Add</button>
+              <input id="p-other" className="inp" value={other} maxLength={60} placeholder="Type the place, e.g. Kashmir, Kerala"
+                onChange={(e) => { setOther(e.target.value); setAsked('') }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); checkOther() } }} />
+              <button type="button" className="btn b-main" onClick={checkOther} disabled={other.trim().length < 2}>Check</button>
             </div>
-            {q.others.length > 0 && (
-              <div className="nights" style={{ marginTop: 10 }}>
-                {b.others.map((o, i) => (
-                  <div className="between" key={o.name}>
-                    <b><Icon name="compass" size={18} /> {o.name}</b>
-                    <div className="row">
-                      <Stepper v={o.nights} on={(d) => otherNights(i, d)} label={`nights in ${o.name}`} />
-                      <button type="button" className="pl-x" onClick={() => removeOther(i)} aria-label={`Remove ${o.name}`}><Icon name="close" size={16} /></button>
-                    </div>
-                  </div>
-                ))}
-                <p className="pl-fine" style={{ marginTop: 0 }}>We plan and price these places for you on WhatsApp.</p>
+            {asked ? (
+              <div className="pl-ask" role="status">
+                <p><b>{asked}</b> isn&apos;t one of our regular destinations, so it can&apos;t be planned or priced here. Send it to the owner as an enquiry and he&apos;ll reply on WhatsApp with a plan and a quote.</p>
+                <button type="button" className="btn b-main" onClick={enquire}>Send {asked} as an enquiry</button>
               </div>
-            )}
+            ) : <p className="pl-fine" style={{ marginTop: 8 }}>The planner covers the places above. For anywhere else, we&apos;ll send your request to the owner.</p>}
           </div>
         </section>
 
@@ -193,7 +194,7 @@ export function Planner({ destinations, minDate, initial }: Props) {
           <div className="sumhead">
             <small>{ok ? `${q.nights} nights · ${q.pax} traveller${q.pax > 1 ? 's' : ''} · ${names.join(' + ')}` : 'Your trip'}</small>
             <div className="price">{priceLabel}</div>
-            <small>{!ok ? 'Pick a place to see your price' : !q.priced ? 'Lavigo prices this trip on WhatsApp' : `About ${inr(q.perPerson)} per person · estimate${q.others.length ? `, plus ${q.others.map((o) => o.name).join(', ')}` : ''}`}</small>
+            <small>{!ok ? 'Pick a place to see your price' : !q.priced ? 'Lavigo prices this trip on WhatsApp' : `About ${inr(q.perPerson)} per person · estimate`}</small>
           </div>
           <div className="tabs" role="tablist">
             <button type="button" role="tab" aria-selected={tab === 'plan'} className={tab === 'plan' ? 'on' : ''} onClick={() => setTab('plan')}>Day-by-day</button>

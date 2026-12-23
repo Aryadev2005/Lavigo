@@ -196,3 +196,7 @@ input.m-fv.m-fv-in::placeholder{color:#B5B0C9;font-weight:700}
 .pl-other .between b svg{color:var(--m-ink3)}
 .pl-x{width:36px;height:36px;border-radius:50%;border:1px solid var(--m-line);background:#fff;display:grid;place-items:center;color:var(--m-muted2);cursor:pointer}
 .pl-x:hover{border-color:var(--m-ink);color:var(--m-ink)}
+
+/* planner: a place outside Lavigo's list becomes an enquiry */
+.pl-ask{margin-top:10px;border:1px solid var(--m-line);background:var(--m-lav2, #F3EFFD);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.pl-ask p{margin:0;font-size:14px;line-height:1.5}

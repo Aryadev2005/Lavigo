@@ -60,7 +60,8 @@ export function quote(b: Builder, all: Destination[]) {
   const tier = TIERS[b.tier]
   const from = b.from.trim()
   const rate = (d: Destination) => d[`rate_${b.tier}` as const]
-  const others = (b.others ?? []).map((o) => ({ name: o.name.trim().slice(0, 60), nights: Math.max(1, Math.min(30, Math.round(o.nights))) })).filter((o) => o.name.length >= 2)
+  // Places outside Lavigo's own list are never planned or priced here: they go to the owner as an enquiry.
+  const others: Other[] = []
 
   let nights = 0, stays = 0, meals = 0, acts = 0
   const chosen: { id: string; n: string; p: number; where: string; dest: string }[] = []
@@ -187,10 +188,7 @@ export function decodePlan(s: string): Builder | null {
       const nn = Math.round(Number(n))
       if (/^[a-z0-9-]{1,60}$/.test(k) && nn >= 1 && nn <= 30) { order.push(k); dests[k] = nn }
     }
-    const others: Other[] = (oth || '').split('|').filter(Boolean).slice(0, 10).map((x) => {
-      const i = x.lastIndexOf(':'); return { name: x.slice(0, i).trim().slice(0, 60), nights: Math.min(30, Math.max(1, Math.round(Number(x.slice(i + 1))) || 1)) }
-    }).filter((o) => o.name.length >= 2)
-    if ((!order.length && !others.length) || !/^\d{4}-\d{2}-\d{2}$/.test(start)) return null
+    if (!order.length || !/^\d{4}-\d{2}-\d{2}$/.test(start)) return null
     const int = (v: string, lo: number, hi: number, dflt: number) => { const x = Math.round(Number(v)); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : dflt }
     return {
       dests, order, start,
@@ -202,7 +200,7 @@ export function decodePlan(s: string): Builder | null {
       travel: travel === 'flight' ? 'flight' : 'train',
       ground: ground === 'private' ? 'private' : 'shared',
       acts: (acts || '').split(',').filter((a) => /^[a-z0-9-]{1,40}$/.test(a)).slice(0, 40),
-      others,
+      others: [],
     }
   } catch {
     return null

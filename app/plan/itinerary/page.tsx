@@ -27,7 +27,7 @@ export default async function PlanItinerary({ searchParams }: { searchParams: Pr
     ['Dates', `${fmtDate(b.start, { day: 'numeric', month: 'short', year: 'numeric' })} to ${fmtDate(addDays(b.start, q.nights), { day: 'numeric', month: 'short', year: 'numeric' })}`],
     ['Starts from', from || 'Your city'],
     ['Travellers', `${b.adults} adult${b.adults > 1 ? 's' : ''}${b.kids ? `, ${b.kids} child${b.kids > 1 ? 'ren' : ''}` : ''}`],
-    ['Estimate', q.priced ? `${inr(q.total)} (about ${inr(q.perPerson)} per person)${q.others.length ? `, plus ${q.others.map((o) => o.name).join(', ')}` : ''}` : 'Priced by Lavigo on WhatsApp'],
+    ['Estimate', q.priced ? `${inr(q.total)} (about ${inr(q.perPerson)} per person)` : 'Priced by Lavigo on WhatsApp'],
     ['Stay', TIERS[b.tier].name],
     ['Travel', b.tickets === 'agency' ? `${TRAVEL[b.travel].name} tickets booked by Lavigo · ${GROUND[b.ground].name}` : `Own tickets · ${GROUND[b.ground].name}`],
   ]
